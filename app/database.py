@@ -6,10 +6,14 @@ from app.config import get_settings
 
 settings = get_settings()
 
-# Normalize postgres:// to postgresql+psycopg2:// for Render/Heroku/Railway compatibility
+# Normalize postgres:// / postgresql:// / postgresql+psycopg:// for Render compatibility
 db_url = settings.database_url
 if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql+psycopg2://", 1)
+elif db_url.startswith("postgresql://"):
+    db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+elif db_url.startswith("postgresql+psycopg://"):
+    db_url = db_url.replace("postgresql+psycopg://", "postgresql+psycopg2://", 1)
 
 connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
 
