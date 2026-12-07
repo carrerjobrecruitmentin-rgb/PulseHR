@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+
+# Environment & Secrets
+.env
+.env.local
+
+# Local SQLite Database (created automatically on startup; open in DBeaver)
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+*.db-journal
+
+# Node / React Frontend
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

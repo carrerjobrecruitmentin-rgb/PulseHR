@@ -1,0 +1,103 @@
+import os
+import tempfile
+from fastapi.testclient import TestClient
+
+# Use an isolated temp SQLite database for automated tests
+_tmp_db = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+_tmp_db.close()
+os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_db.name}"
+
+from app.main import app  # noqa: E402
+
+
+def test_seo_endpoints():
+    with TestClient(app) as client:
+        res_home = client.get("/")
+        assert res_home.status_code == 200
+        assert '<meta name="description"' in res_home.text
+        assert "application/ld+json" in res_home.text
+        assert "maze 5g" in res_home.text
+
+        res_robots = client.get("/robots.txt")
+        assert res_robots.status_code == 200
+        assert "Sitemap:" in res_robots.text
+
+        res_sitemap = client.get("/sitemap.xml")
+        assert res_sitemap.status_code == 200
+        assert "<urlset" in res_sitemap.text
+
+
+def test_ctc_and_pf_calculation():
+    with TestClient(app) as client:
+        res = client.post(
+            "/api/payroll/calculate-ctc",
+            json={
+                "annual_ctc": 600000,
+                "basic_pct": 40,
+                "hra_pct": 50,
+                "pf_enabled": True,
+                "pf_capped_15k": True,
+                "esi_enabled": False,
+                "professional_tax": 200,
+                "tds_monthly": 0,
+                "working_days": 22,
+                "paid_days": 22,
+            },
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["monthly_ctc"] == 50000.0
+        assert data["basic_monthly"] == 20000.0
+        assert data["hra_monthly"] == 10000.0
+        assert data["pf_employee"] == 1800.0
+        assert data["pf_employer"] == 1800.0
+        assert data["gross_earned"] == 48200.0
+        assert data["net_pay"] == 46200.0
+
+
+def test_qr_wifi_attendance_and_payroll_flow():
+    with TestClient(app) as client:
+        # 1. Login as Admin
+        login_res = client.post(
+            "/api/auth/login",
+            json={"email": "admin@pulsehr.local", "password": "Admin@123"},
+        )
+        assert login_res.status_code == 200
+        token = login_res.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # 2. Fetch live QR token
+        qr_res = client.get("/api/attendance/qr")
+        assert qr_res.status_code == 200
+        qr_data = qr_res.json()
+        assert qr_data["wifi_ssid"] == "maze 5g"
+        assert qr_data["qr_image_base64"].startswith("data:image/png;base64,")
+
+        # 3. Scan from outside public IP (e.g. mobile data) -> must be blocked 403
+        blocked_res = client.post(
+            "/api/attendance/scan",
+            json={"token": qr_data["token"], "employee_code": "EMP003", "action": "check_in"},
+            headers={"X-Forwarded-For": "49.36.120.45"},
+        )
+        assert blocked_res.status_code == 403
+
+        # 4. Scan from maze 5g office LAN subnet -> must succeed 200
+        ok_res = client.post(
+            "/api/attendance/scan",
+            json={"token": qr_data["token"], "employee_code": "EMP003", "action": "check_in"},
+            headers={"X-Forwarded-For": "192.168.1.55"},
+        )
+        assert ok_res.status_code == 200
+        assert ok_res.json()["status"] == "checked_in"
+        assert ok_res.json()["log"]["wifi_ssid_matched"] == "maze 5g"
+
+        # 5. Run monthly payroll
+        pay_res = client.post(
+            "/api/payroll/run",
+            json={"month": "2026-12"},
+            headers=headers,
+        )
+        assert pay_res.status_code == 200
+        pay_data = pay_res.json()
+        assert len(pay_data["payslips"]) >= 4
+        assert pay_data["run"]["total_pf_employee"] > 0
