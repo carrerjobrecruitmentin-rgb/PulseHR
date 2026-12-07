@@ -64,7 +64,7 @@ class EmployeeUpdate(BaseModel):
     department: Optional[str] = None
     designation: Optional[str] = None
     annual_ctc: Optional[float] = Field(default=None, gt=0)
-    basic_pct: Optional[float] = Field(default=None, ge=20, le=70)
+    basic_pct: Optional[float] = Field(default=None, ge=20, le=90)
     hra_pct: Optional[float] = Field(default=None, ge=0, le=100)
     pf_enabled: Optional[bool] = None
     pf_capped_15k: Optional[bool] = None

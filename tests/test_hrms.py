@@ -87,7 +87,34 @@ def test_qr_wifi_attendance_and_payroll_flow():
         assert ok_res.json()["status"] == "checked_in"
         assert ok_res.json()["log"]["wifi_ssid_matched"] == "maze 5g"
 
-        # 5. Run monthly payroll
+        # 5. Create new employee and update their payroll CTC & PF settings
+        create_res = client.post(
+            "/api/employees",
+            json={
+                "employee_code": "EMP099",
+                "full_name": "Test Engineer",
+                "email": "emp099@pulsehr.local",
+                "annual_ctc": 600000,
+                "basic_pct": 50,
+                "pf_enabled": True,
+                "pf_capped_15k": True,
+            },
+            headers=headers,
+        )
+        assert create_res.status_code == 201
+        emp_id = create_res.json()["id"]
+
+        update_res = client.put(
+            f"/api/employees/{emp_id}",
+            json={"annual_ctc": 900000, "basic_pct": 60, "pf_capped_15k": False},
+            headers=headers,
+        )
+        assert update_res.status_code == 200
+        assert update_res.json()["annual_ctc"] == 900000.0
+        assert update_res.json()["basic_pct"] == 60.0
+        assert update_res.json()["pf_capped_15k"] is False
+
+        # 6. Run monthly payroll
         pay_res = client.post(
             "/api/payroll/run",
             json={"month": "2026-12"},
@@ -95,5 +122,5 @@ def test_qr_wifi_attendance_and_payroll_flow():
         )
         assert pay_res.status_code == 200
         pay_data = pay_res.json()
-        assert len(pay_data["payslips"]) >= 4
+        assert len(pay_data["payslips"]) >= 5
         assert pay_data["run"]["total_pf_employee"] > 0
