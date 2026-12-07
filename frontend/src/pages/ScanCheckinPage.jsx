@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Camera, CheckCircle2, QrCode, ShieldAlert, Wifi } from 'lucide-react';
 import { apiRequest } from '../api';
 import QrScannerModal from '../components/QrScannerModal';
@@ -69,7 +69,7 @@ export default function ScanCheckinPage({ user }) {
         method: 'POST',
         body: JSON.stringify({
           token: token.trim(),
-          employee_code: user ? undefined : employeeCode,
+          employee_code: !user || user.role === 'admin' || user.role === 'hr' ? employeeCode : undefined,
           action,
         }),
       });
@@ -103,6 +103,13 @@ export default function ScanCheckinPage({ user }) {
                 : `Not on ${liveWifi.ssid_name} (${liveWifi.client_ip})`}
             </div>
             <div style={{ fontSize: '0.84rem', marginTop: 4 }}>{liveWifi.reason}</div>
+            {!liveWifi.verified && (
+              <div style={{ fontSize: '0.82rem', marginTop: 6 }}>
+                Admin: <Link to="/login" style={{ textDecoration: 'underline', fontWeight: 700 }}>Sign in</Link>{' '}
+                and open <Link to="/attendance" style={{ textDecoration: 'underline', fontWeight: 700 }}>QR &amp; Attendance Policy</Link>{' '}
+                to click <strong>Bind Current IP ({liveWifi.client_ip})</strong>.
+              </div>
+            )}
           </div>
         )}
 
@@ -140,7 +147,7 @@ export default function ScanCheckinPage({ user }) {
         </div>
 
         <form onSubmit={submitScan} style={{ display: 'grid', gap: 14 }}>
-          {!user && (
+          {!user || user.role === 'admin' || user.role === 'hr' ? (
             <div className="field">
               <label>Select Employee</label>
               <select
@@ -153,6 +160,10 @@ export default function ScanCheckinPage({ user }) {
                   </option>
                 ))}
               </select>
+            </div>
+          ) : (
+            <div className="alert alert-info" style={{ marginBottom: 0 }}>
+              Marking attendance as: <strong>{user.employee_code} — {user.full_name}</strong>
             </div>
           )}
 

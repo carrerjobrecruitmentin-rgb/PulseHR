@@ -172,18 +172,31 @@ def verify_wifi_network(request: Request, wifi_config: WifiConfig) -> Dict[str, 
         except ValueError:
             continue
 
-    # 2. Check allowed office router Public IPs (used when hosted on Render/Railway/Cloud)
+    # 2. Check allowed office router Public IPs or CIDRs (used when hosted on Render/Railway/Cloud)
     public_ips = [p.strip() for p in (wifi_config.allowed_public_ips or "").split(",") if p.strip()]
-    for allowed_ip in public_ips:
-        if client_ip_str == allowed_ip:
+    for allowed_entry in public_ips:
+        if client_ip_str == allowed_entry:
             return {
                 "verified": True,
                 "client_ip": client_ip_str,
-                "matched_rule": f"Office Router Public IP ({allowed_ip})",
+                "matched_rule": f"Office Router Public IP ({allowed_entry})",
                 "ssid_name": wifi_config.ssid_name,
                 "alias_name": wifi_config.alias_name,
-                "reason": f"Connected via company Wi-Fi '{wifi_config.ssid_name}' gateway ({allowed_ip}).",
+                "reason": f"Connected via company Wi-Fi '{wifi_config.ssid_name}' gateway ({allowed_entry}).",
             }
+        try:
+            net = ipaddress.ip_network(allowed_entry, strict=False)
+            if client_ip in net:
+                return {
+                    "verified": True,
+                    "client_ip": client_ip_str,
+                    "matched_rule": f"Office Public CIDR ({allowed_entry})",
+                    "ssid_name": wifi_config.ssid_name,
+                    "alias_name": wifi_config.alias_name,
+                    "reason": f"Connected via company Wi-Fi '{wifi_config.ssid_name}' ({allowed_entry}).",
+                }
+        except ValueError:
+            continue
 
     # 3. If strict_mode is disabled, permit with warning
     if not wifi_config.strict_mode:

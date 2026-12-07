@@ -1,11 +1,13 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, get_current_user_optional, require_hr_or_admin
+from app.config import get_settings
 from app.database import get_db
 from app.models import AttendanceLog, AttendancePolicy, Employee, WifiConfig
 from app.schemas import (
@@ -189,14 +191,8 @@ def scan_qr_attendance(
             },
         )
 
-    # 3. Resolve employee (from authenticated JWT or explicit employee_code)
-    employee = current_user
-    if not employee:
-        if not payload.employee_code:
-            raise HTTPException(
-                status_code=400,
-                detail="Please enter your Employee Code (e.g. EMP003) or log in to mark attendance.",
-            )
+    # 3. Resolve employee (Admin/HR can specify employee_code for testing/kiosk; otherwise use current_user)
+    if current_user and current_user.role in ("admin", "hr") and payload.employee_code:
         employee = (
             db.query(Employee)
             .filter(
@@ -210,9 +206,35 @@ def scan_qr_attendance(
                 status_code=404,
                 detail=f"Active employee '{payload.employee_code}' not found.",
             )
+    else:
+        employee = current_user
+        if not employee:
+            if not payload.employee_code:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Please enter your Employee Code (e.g. EMP003) or log in to mark attendance.",
+                )
+            employee = (
+                db.query(Employee)
+                .filter(
+                    Employee.employee_code == payload.employee_code.strip().upper(),
+                    Employee.is_active == True,
+                )
+                .first()
+            )
+            if not employee:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Active employee '{payload.employee_code}' not found.",
+                )
 
     policy = _get_or_create_policy(db)
-    now = datetime.now()
+    settings = get_settings()
+    try:
+        tz = ZoneInfo(settings.app_timezone)
+    except Exception:
+        tz = timezone(timedelta(hours=5, minutes=30))
+    now = datetime.now(tz).replace(tzinfo=None)
     today = now.date()
 
     log = (

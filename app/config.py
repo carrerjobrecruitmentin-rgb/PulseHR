@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     allowed_subnets: str = "192.168.1.0/24,127.0.0.1/32,::1/128"
     allowed_public_ips: str = ""
     strict_wifi_check: bool = True
-    qr_token_ttl_seconds: int = 90
+    qr_token_ttl_seconds: int = 300
+    app_timezone: str = "Asia/Kolkata"
 
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),
