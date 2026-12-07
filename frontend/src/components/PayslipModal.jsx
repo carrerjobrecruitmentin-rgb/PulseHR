@@ -47,7 +47,7 @@ export default function PayslipModal({ payslip, onClose }) {
             <div>
               <h2 style={{ fontSize: '1.2rem' }}>PulseHR Technologies</h2>
               <p style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>
-                Salary Statement for {payslip.month}
+                Salary &amp; PF Statement for {payslip.month}
               </p>
             </div>
             <div style={{ textAlign: 'right', fontSize: '0.88rem' }}>
@@ -83,24 +83,20 @@ export default function PayslipModal({ payslip, onClose }) {
 
           <div className="grid-2">
             <div>
-              <h4 style={{ marginBottom: 8, color: 'var(--accent)' }}>Earnings</h4>
+              <h4 style={{ marginBottom: 8, color: 'var(--accent)' }}>Salary Earnings</h4>
               <table>
                 <tbody>
                   <tr>
-                    <td>Basic Pay</td>
+                    <td>Basic Salary</td>
                     <td style={{ textAlign: 'right' }}>{formatINR(payslip.basic_pay)}</td>
                   </tr>
                   <tr>
-                    <td>HRA</td>
-                    <td style={{ textAlign: 'right' }}>{formatINR(payslip.hra_pay)}</td>
-                  </tr>
-                  <tr>
-                    <td>Special Allowance</td>
+                    <td>Fixed Allowance</td>
                     <td style={{ textAlign: 'right' }}>{formatINR(payslip.special_allowance)}</td>
                   </tr>
                   <tr>
                     <td>
-                      <strong>Gross Earned</strong>
+                      <strong>Gross Salary Earned</strong>
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <strong>{formatINR(payslip.gross_earned)}</strong>
@@ -111,24 +107,12 @@ export default function PayslipModal({ payslip, onClose }) {
             </div>
 
             <div>
-              <h4 style={{ marginBottom: 8, color: 'var(--warn)' }}>Deductions</h4>
+              <h4 style={{ marginBottom: 8, color: 'var(--warn)' }}>PF Deduction</h4>
               <table>
                 <tbody>
                   <tr>
                     <td>Employee PF (12%)</td>
                     <td style={{ textAlign: 'right' }}>{formatINR(payslip.pf_employee)}</td>
-                  </tr>
-                  <tr>
-                    <td>ESI (0.75%)</td>
-                    <td style={{ textAlign: 'right' }}>{formatINR(payslip.esi_employee)}</td>
-                  </tr>
-                  <tr>
-                    <td>Professional Tax</td>
-                    <td style={{ textAlign: 'right' }}>{formatINR(payslip.professional_tax)}</td>
-                  </tr>
-                  <tr>
-                    <td>TDS</td>
-                    <td style={{ textAlign: 'right' }}>{formatINR(payslip.tds)}</td>
                   </tr>
                   <tr>
                     <td>

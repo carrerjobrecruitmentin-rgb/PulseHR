@@ -10,13 +10,9 @@ export default function PayrollPage({ user }) {
 
   const [calcInput, setCalcInput] = useState({
     annual_ctc: 600000,
-    basic_pct: 40,
-    hra_pct: 50,
+    basic_pct: 50,
     pf_enabled: true,
     pf_capped_15k: true,
-    esi_enabled: false,
-    professional_tax: 200,
-    tds_monthly: 0,
     working_days: 22,
     paid_days: 22,
   });
@@ -33,12 +29,10 @@ export default function PayrollPage({ user }) {
       const res = await apiRequest('/api/payroll/calculate-ctc', {
         method: 'POST',
         body: JSON.stringify({
-          ...inputObj,
           annual_ctc: Number(inputObj.annual_ctc),
           basic_pct: Number(inputObj.basic_pct),
-          hra_pct: Number(inputObj.hra_pct),
-          professional_tax: Number(inputObj.professional_tax),
-          tds_monthly: Number(inputObj.tds_monthly),
+          pf_enabled: Boolean(inputObj.pf_enabled),
+          pf_capped_15k: Boolean(inputObj.pf_capped_15k),
           working_days: Number(inputObj.working_days),
           paid_days: Number(inputObj.paid_days),
         }),
@@ -93,16 +87,12 @@ export default function PayrollPage({ user }) {
       'Paid Days',
       'LOP Days',
       'Annual CTC',
-      'Basic',
-      'HRA',
-      'Special Allowance',
-      'Gross Earned',
-      'Employee PF',
-      'Employer PF',
-      'ESI',
-      'PT',
-      'TDS',
-      'Net Pay',
+      'Basic Salary',
+      'Fixed Allowance',
+      'Gross Salary',
+      'Employee PF Deduction',
+      'Employer PF Contribution',
+      'Net Take-Home Salary',
     ];
     const rows = payslips.map((p) => [
       p.month,
@@ -113,14 +103,10 @@ export default function PayrollPage({ user }) {
       p.lop_days,
       p.annual_ctc,
       p.basic_pay,
-      p.hra_pay,
       p.special_allowance,
       p.gross_earned,
       p.pf_employee,
       p.pf_employer,
-      p.esi_employee,
-      p.professional_tax,
-      p.tds,
       p.net_pay,
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -137,9 +123,9 @@ export default function PayrollPage({ user }) {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">CTC Payroll &amp; PF Deduction Engine</h1>
+          <h1 className="page-title">Salary CTC &amp; PF Deduction Payroll</h1>
           <p className="page-subtitle">
-            Simulate CTC to Net In-Hand Salary with PF (12%), ESI, PT, TDS, and attendance-linked LOP.
+            Calculate monthly Salary and PF Deduction (12%) from Annual CTC with attendance-linked Loss of Pay.
           </p>
         </div>
       </div>
@@ -151,7 +137,7 @@ export default function PayrollPage({ user }) {
       <div className="grid-2" style={{ marginBottom: 22 }}>
         <div className="card">
           <div className="card-title">
-            <Calculator size={18} color="var(--primary)" /> CTC &amp; PF Inputs
+            <Calculator size={18} color="var(--primary)" /> Salary &amp; PF Inputs
           </div>
           <div className="form-grid" style={{ marginBottom: 14 }}>
             <div className="field">
@@ -163,37 +149,11 @@ export default function PayrollPage({ user }) {
               />
             </div>
             <div className="field">
-              <label>Basic (% of CTC)</label>
+              <label>Basic Salary (% of CTC)</label>
               <input
                 type="number"
                 value={calcInput.basic_pct}
                 onChange={(e) => setCalcInput({ ...calcInput, basic_pct: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>HRA (% of Basic)</label>
-              <input
-                type="number"
-                value={calcInput.hra_pct}
-                onChange={(e) => setCalcInput({ ...calcInput, hra_pct: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>Professional Tax / Mo</label>
-              <input
-                type="number"
-                value={calcInput.professional_tax}
-                onChange={(e) =>
-                  setCalcInput({ ...calcInput, professional_tax: e.target.value })
-                }
-              />
-            </div>
-            <div className="field">
-              <label>TDS / Month</label>
-              <input
-                type="number"
-                value={calcInput.tds_monthly}
-                onChange={(e) => setCalcInput({ ...calcInput, tds_monthly: e.target.value })}
               />
             </div>
             <div className="field">
@@ -221,7 +181,7 @@ export default function PayrollPage({ user }) {
                 checked={calcInput.pf_enabled}
                 onChange={(e) => setCalcInput({ ...calcInput, pf_enabled: e.target.checked })}
               />
-              <span>Include EPF (12% Employee Deduction + 12% Employer CTC Contribution)</span>
+              <span>Include EPF (12% Employee Deduction + 12% Employer Contribution)</span>
             </label>
             <label className="checkbox-row">
               <input
@@ -229,20 +189,12 @@ export default function PayrollPage({ user }) {
                 checked={calcInput.pf_capped_15k}
                 onChange={(e) => setCalcInput({ ...calcInput, pf_capped_15k: e.target.checked })}
               />
-              <span>Apply ₹15,000 Statutory Wage Cap (Max ₹1,800/mo PF)</span>
-            </label>
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={calcInput.esi_enabled}
-                onChange={(e) => setCalcInput({ ...calcInput, esi_enabled: e.target.checked })}
-              />
-              <span>Apply ESI (0.75% Employee / 3.25% Employer if Gross &le; ₹21,000)</span>
+              <span>Cap PF Calculation at ₹15,000 Basic Wage (Max ₹1,800/mo PF)</span>
             </label>
           </div>
 
           <button className="btn btn-primary" onClick={() => calculateCtc(calcInput)}>
-            <Calculator size={15} /> Recalculate CTC &amp; PF
+            <Calculator size={15} /> Calculate Salary &amp; PF
           </button>
         </div>
 
@@ -272,11 +224,7 @@ export default function PayrollPage({ user }) {
                       <td style={{ textAlign: 'right' }}>{formatINR(breakdown.basic_monthly)}</td>
                     </tr>
                     <tr>
-                      <td>HRA</td>
-                      <td style={{ textAlign: 'right' }}>{formatINR(breakdown.hra_monthly)}</td>
-                    </tr>
-                    <tr>
-                      <td>Special Allowance</td>
+                      <td>Fixed Allowance</td>
                       <td style={{ textAlign: 'right' }}>
                         {formatINR(breakdown.special_allowance_monthly)}
                       </td>
@@ -299,15 +247,6 @@ export default function PayrollPage({ user }) {
                       <td>Employer PF Contribution (in CTC)</td>
                       <td style={{ textAlign: 'right', color: 'var(--muted)' }}>
                         {formatINR(breakdown.pf_employer)}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>ESI + Professional Tax + TDS</td>
-                      <td style={{ textAlign: 'right', color: 'var(--warn)' }}>
-                        -
-                        {formatINR(
-                          breakdown.esi_employee + breakdown.professional_tax + breakdown.tds
-                        )}
                       </td>
                     </tr>
                     <tr>
@@ -390,10 +329,9 @@ export default function PayrollPage({ user }) {
                   <th>Code</th>
                   <th>Employee</th>
                   <th>Paid / Work Days</th>
-                  <th>Gross Earned</th>
-                  <th>Emp PF</th>
-                  <th>Total Ded.</th>
-                  <th>Net Pay</th>
+                  <th>Gross Salary</th>
+                  <th>PF Deduction</th>
+                  <th>Net Salary</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -408,7 +346,6 @@ export default function PayrollPage({ user }) {
                     </td>
                     <td>{formatINR(p.gross_earned)}</td>
                     <td>{formatINR(p.pf_employee)}</td>
-                    <td>{formatINR(p.total_deductions)}</td>
                     <td>
                       <strong style={{ color: 'var(--accent)' }}>{formatINR(p.net_pay)}</strong>
                     </td>

@@ -32,26 +32,27 @@ def count_working_days_in_month(year: int, month: int, working_days_csv: str) ->
 
 def calculate_ctc_breakdown(
     annual_ctc: float,
-    basic_pct: float = 40.0,
-    hra_pct: float = 50.0,
+    basic_pct: float = 50.0,
+    hra_pct: float = 0.0,
     pf_enabled: bool = True,
     pf_capped_15k: bool = True,
     esi_enabled: bool = False,
-    professional_tax: float = 200.0,
+    professional_tax: float = 0.0,
     tds_monthly: float = 0.0,
     working_days: int = 22,
     paid_days: Optional[float] = None,
 ) -> CtcBreakdownOut:
     """
-    Calculate monthly & annual CTC breakdown with PF, ESI, PT, TDS, and LOP pro-rating.
+    Calculate monthly & annual Salary + PF Deduction breakdown from CTC.
 
-    Standard CTC structure:
+    Formula:
       Monthly CTC = Annual CTC / 12
-      Basic = Monthly CTC * (basic_pct / 100)
-      HRA = Basic * (hra_pct / 100)
-      Employer PF = 12% of min(Basic, 15000) if capped else 12% of Basic
-      Employer ESI (if applicable and gross <= 21000) = 3.25% of Gross
-      Special Allowance = balancing figure so Gross + Employer PF + Employer ESI == Monthly CTC
+      Basic Salary = Monthly CTC * (basic_pct / 100)
+      Employer PF (12%) = 12% of min(Basic, 15000) if capped else 12% of Basic
+      Fixed Allowance = Monthly CTC - Basic - Employer PF
+      Monthly Gross Salary = Basic + Fixed Allowance (pro-rated by paid_days / working_days)
+      Employee PF Deduction (12%) = 12% of min(Basic Earned, 15000) if capped else 12% of Basic Earned
+      Net In-Hand Salary = Gross Earned - Employee PF Deduction
     """
     if paid_days is None:
         paid_days = float(working_days)
@@ -59,67 +60,45 @@ def calculate_ctc_breakdown(
 
     monthly_ctc = round(annual_ctc / 12.0, 2)
     full_basic = round(monthly_ctc * (basic_pct / 100.0), 2)
-    full_hra = round(full_basic * (hra_pct / 100.0), 2)
 
     pf_wage_full = min(full_basic, 15000.0) if pf_capped_15k else full_basic
     full_pf_employer = round(pf_wage_full * 0.12, 2) if pf_enabled else 0.0
 
-    # Target Gross before LOP (Monthly CTC minus Employer statutory contributions)
     target_gross = max(0.0, monthly_ctc - full_pf_employer)
-    full_esi_employer = 0.0
-    if esi_enabled and target_gross <= 21000.0:
-        # Gross + 0.0325 * Gross = target_gross => Gross = target_gross / 1.0325
-        target_gross = round(target_gross / 1.0325, 2)
-        full_esi_employer = round(target_gross * 0.0325, 2)
+    if full_basic > target_gross:
+        full_basic = round(target_gross, 2)
 
-    # Ensure Special Allowance stays >= 0; adjust Basic/HRA if extreme percentages chosen
-    if full_basic + full_hra > target_gross:
-        scale = target_gross / max(full_basic + full_hra, 1.0)
-        full_basic = round(full_basic * scale, 2)
-        full_hra = round(full_hra * scale, 2)
-
-    full_special = round(max(0.0, target_gross - full_basic - full_hra), 2)
-    full_gross = round(full_basic + full_hra + full_special, 2)
+    full_allowance = round(max(0.0, target_gross - full_basic), 2)
+    full_gross = round(full_basic + full_allowance, 2)
 
     # Pro-rate by attendance (paid_days / working_days)
     ratio = paid_days / float(working_days) if working_days > 0 else 1.0
     basic_earned = round(full_basic * ratio, 2)
-    hra_earned = round(full_hra * ratio, 2)
-    special_earned = round(full_special * ratio, 2)
-    gross_earned = round(basic_earned + hra_earned + special_earned, 2)
+    allowance_earned = round(full_allowance * ratio, 2)
+    gross_earned = round(basic_earned + allowance_earned, 2)
     lop_deduction = round(max(0.0, full_gross - gross_earned), 2)
 
     pf_wage_earned = min(basic_earned, 15000.0) if pf_capped_15k else basic_earned
     pf_employee = round(pf_wage_earned * 0.12, 2) if pf_enabled else 0.0
     pf_employer = round(pf_wage_earned * 0.12, 2) if pf_enabled else 0.0
 
-    esi_employee = (
-        round(gross_earned * 0.0075, 2) if (esi_enabled and full_gross <= 21000.0) else 0.0
-    )
-    esi_employer = (
-        round(gross_earned * 0.0325, 2) if (esi_enabled and full_gross <= 21000.0) else 0.0
-    )
-
-    pt_applied = round(professional_tax, 2) if gross_earned > 0 else 0.0
-    tds_applied = round(tds_monthly, 2) if gross_earned > 0 else 0.0
-
-    total_deductions = round(pf_employee + esi_employee + pt_applied + tds_applied, 2)
+    total_deductions = pf_employee
     net_pay = round(max(0.0, gross_earned - total_deductions), 2)
 
     return CtcBreakdownOut(
         annual_ctc=round(annual_ctc, 2),
         monthly_ctc=monthly_ctc,
         basic_monthly=basic_earned,
-        hra_monthly=hra_earned,
-        special_allowance_monthly=special_earned,
+        hra_monthly=0.0,
+        special_allowance_monthly=allowance_earned,
         gross_monthly=full_gross,
         gross_earned=gross_earned,
         pf_employee=pf_employee,
         pf_employer=pf_employer,
-        esi_employee=esi_employee,
-        esi_employer=esi_employer,
-        professional_tax=pt_applied,
-        tds=tds_applied,
+        esi_employee=0.0,
+        esi_employer=0.0,
+        professional_tax=0.0,
+        tds=0.0,
         lop_deduction=lop_deduction,
         total_deductions=total_deductions,
         net_pay=net_pay,
@@ -188,9 +167,6 @@ def run_monthly_payroll(
             .all()
         )
 
-        # If an employee has attendance logs for the month, compute exact paid days;
-        # if no logs exist yet (e.g., new month projection), assume full attendance minus 0 LOP
-        # unless marked Absent, while applying recorded late/half-day deductions.
         if logs:
             present_full = sum(1 for l in logs if l.status in ("Present", "Late", "On-Leave"))
             late_days = sum(1 for l in logs if l.status == "Late")
@@ -201,10 +177,8 @@ def run_monthly_payroll(
                 float(working_days),
                 max(0.0, raw_present + paid_leave_quota - late_penalty_days),
             )
-            # Ensure logged work isn't penalized below actual half/full presence when no absent logs exist
             absent_count = sum(1 for l in logs if l.status == "Absent")
             if absent_count == 0 and len(logs) < working_days:
-                # Partial month logged so far: treat unlogged future days as scheduled working days
                 unlogged_days = max(0, working_days - len(logs))
                 effective_days = min(
                     float(working_days),
@@ -222,12 +196,8 @@ def run_monthly_payroll(
         calc = calculate_ctc_breakdown(
             annual_ctc=emp.annual_ctc,
             basic_pct=emp.basic_pct,
-            hra_pct=emp.hra_pct,
             pf_enabled=emp.pf_enabled,
             pf_capped_15k=emp.pf_capped_15k,
-            esi_enabled=emp.esi_enabled,
-            professional_tax=emp.professional_tax,
-            tds_monthly=emp.tds_monthly,
             working_days=working_days,
             paid_days=paid_days,
         )
@@ -245,15 +215,15 @@ def run_monthly_payroll(
             annual_ctc=calc.annual_ctc,
             monthly_ctc=calc.monthly_ctc,
             basic_pay=calc.basic_monthly,
-            hra_pay=calc.hra_monthly,
+            hra_pay=0.0,
             special_allowance=calc.special_allowance_monthly,
             gross_earned=calc.gross_earned,
             pf_employee=calc.pf_employee,
             pf_employer=calc.pf_employer,
-            esi_employee=calc.esi_employee,
-            esi_employer=calc.esi_employer,
-            professional_tax=calc.professional_tax,
-            tds=calc.tds,
+            esi_employee=0.0,
+            esi_employer=0.0,
+            professional_tax=0.0,
+            tds=0.0,
             lop_deduction=calc.lop_deduction,
             total_deductions=calc.total_deductions,
             net_pay=calc.net_pay,

@@ -92,10 +92,9 @@ def build_seo_landing_html(request: Request) -> str:
                 "acceptedAnswer": {
                     "@type": "Answer",
                     "text": (
-                        "PulseHR decomposes Annual CTC into Basic, HRA, Special Allowance, and Employer PF, "
+                        "PulseHR splits Annual CTC into Basic Salary, Fixed Allowance, and Employer PF, "
                         "applies attendance pro-rating for LOP and late marks, deducts 12% Employee PF "
-                        "(with optional ₹15,000 statutory wage cap), Professional Tax, ESI, and TDS, and "
-                        "generates monthly payslips."
+                        "(with optional ₹15,000 statutory wage cap), and generates monthly payslips."
                     ),
                 },
             },
@@ -275,14 +274,14 @@ def build_seo_landing_html(request: Request) -> str:
         </div>
         <div class="field">
           <label for="quick-basic">Basic Salary (% of CTC)</label>
-          <input id="quick-basic" type="number" value="40" min="20" max="70" />
+          <input id="quick-basic" type="number" value="50" min="20" max="90" />
         </div>
         <button class="btn btn-primary" style="width:100%" onclick="runQuickCalc()">Calculate Monthly Take-Home</button>
         <div class="calc-grid">
           <div class="stat"><small>Monthly Gross</small><strong id="out-gross">₹48,200</strong></div>
           <div class="stat"><small>Employee PF (12%)</small><strong id="out-pf">₹1,800</strong></div>
           <div class="stat"><small>Employer PF (12%)</small><strong id="out-epf">₹1,800</strong></div>
-          <div class="stat"><small>Net In-Hand / Mo</small><strong id="out-net">₹46,200</strong></div>
+          <div class="stat"><small>Net In-Hand / Mo</small><strong id="out-net">₹46,400</strong></div>
         </div>
       </aside>
     </section>
@@ -305,8 +304,8 @@ def build_seo_landing_html(request: Request) -> str:
         <article class="feature" id="payroll">
           <h3>CTC, Payroll &amp; PF Deduction Engine</h3>
           <p>
-            Break down Annual CTC into Basic, HRA, Special Allowance, Employer &amp; Employee PF (12% capped
-            at ₹15,000 or uncapped), ESI, Professional Tax, TDS, and attendance-linked Loss of Pay.
+            Break down Annual CTC into Basic Salary, Fixed Allowance, Employer PF (12%), and
+            Employee PF Deduction (12% capped at ₹15,000 or uncapped) with attendance-linked Loss of Pay.
           </p>
         </article>
         <article class="feature">
@@ -360,12 +359,12 @@ def build_seo_landing_html(request: Request) -> str:
   <script>
     async function runQuickCalc() {{
       const ctc = Number(document.getElementById('quick-ctc').value || 600000);
-      const basicPct = Number(document.getElementById('quick-basic').value || 40);
+      const basicPct = Number(document.getElementById('quick-basic').value || 50);
       try {{
         const res = await fetch('/api/payroll/calculate-ctc', {{
           method: 'POST',
           headers: {{ 'Content-Type': 'application/json' }},
-          body: JSON.stringify({{ annual_ctc: ctc, basic_pct: basicPct, hra_pct: 50, pf_enabled: true, pf_capped_15k: true, professional_tax: 200 }})
+          body: JSON.stringify({{ annual_ctc: ctc, basic_pct: basicPct, pf_enabled: true, pf_capped_15k: true }})
         }});
         if (!res.ok) return;
         const d = await res.json();

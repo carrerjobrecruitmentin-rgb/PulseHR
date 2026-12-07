@@ -15,13 +15,9 @@ export default function EmployeesPage({ user }) {
     department: 'Engineering',
     designation: 'Software Engineer',
     annual_ctc: 600000,
-    basic_pct: 40,
-    hra_pct: 50,
+    basic_pct: 50,
     pf_enabled: true,
     pf_capped_15k: true,
-    esi_enabled: false,
-    professional_tax: 200,
-    tds_monthly: 0,
   });
 
   const isAdminOrHr = user?.role === 'admin' || user?.role === 'hr';
@@ -50,12 +46,9 @@ export default function EmployeesPage({ user }) {
           ...form,
           annual_ctc: Number(form.annual_ctc),
           basic_pct: Number(form.basic_pct),
-          hra_pct: Number(form.hra_pct),
-          professional_tax: Number(form.professional_tax),
-          tds_monthly: Number(form.tds_monthly),
         }),
       });
-      setMessage(`Employee ${form.employee_code.toUpperCase()} added to DBeaver database.`);
+      setMessage(`Employee ${form.employee_code.toUpperCase()} added to database.`);
       setForm({
         ...form,
         employee_code: '',
@@ -72,9 +65,9 @@ export default function EmployeesPage({ user }) {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Employee Directory &amp; CTC Setup</h1>
+          <h1 className="page-title">Employee Directory &amp; Salary Setup</h1>
           <p className="page-subtitle">
-            Manage employee profiles, salary CTC structure, and PF/ESI/PT statutory deductions.
+            Manage employee profiles, Annual CTC, Basic Salary %, and PF Deduction rules.
           </p>
         </div>
       </div>
@@ -161,35 +154,11 @@ export default function EmployeesPage({ user }) {
                 />
               </div>
               <div className="field">
-                <label>Basic (% of CTC)</label>
+                <label>Basic Salary (% of CTC)</label>
                 <input
                   type="number"
                   value={form.basic_pct}
                   onChange={(e) => setForm({ ...form, basic_pct: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label>HRA (% of Basic)</label>
-                <input
-                  type="number"
-                  value={form.hra_pct}
-                  onChange={(e) => setForm({ ...form, hra_pct: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label>Professional Tax (Monthly)</label>
-                <input
-                  type="number"
-                  value={form.professional_tax}
-                  onChange={(e) => setForm({ ...form, professional_tax: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label>TDS (Monthly)</label>
-                <input
-                  type="number"
-                  value={form.tds_monthly}
-                  onChange={(e) => setForm({ ...form, tds_monthly: e.target.value })}
                 />
               </div>
             </div>
@@ -210,14 +179,6 @@ export default function EmployeesPage({ user }) {
                   onChange={(e) => setForm({ ...form, pf_capped_15k: e.target.checked })}
                 />
                 <span>Cap PF Wage at ₹15,000/mo (₹1,800 max)</span>
-              </label>
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={form.esi_enabled}
-                  onChange={(e) => setForm({ ...form, esi_enabled: e.target.checked })}
-                />
-                <span>Enable ESI (if Gross &le; ₹21,000)</span>
               </label>
             </div>
 

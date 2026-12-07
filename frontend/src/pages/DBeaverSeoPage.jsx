@@ -53,11 +53,12 @@ export default function DBeaverSeoPage() {
                 <strong>Schema SQL Reference:</strong> <code>{info.schema_reference}</code>
               </div>
               <div className="alert alert-info" style={{ marginTop: 8, marginBottom: 0 }}>
-                <strong>DBeaver Steps:</strong>
+                <strong>DBeaver Steps (Do NOT use PostgreSQL localhost:5432 locally):</strong>
                 <ol style={{ marginLeft: 18, marginTop: 6, display: 'grid', gap: 4 }}>
                   <li>Open DBeaver &rarr; Database &rarr; New Database Connection.</li>
-                  <li>Choose <strong>SQLite</strong> (local) or <strong>PostgreSQL</strong> (cloud).</li>
-                  <li>Paste the SQLite file path shown above and click Test Connection &rarr; Finish.</li>
+                  <li>Select <strong>SQLite</strong> (not PostgreSQL).</li>
+                  <li>Click <strong>Browse...</strong> and select the SQLite file path shown above (<code>data/hrms.db</code>).</li>
+                  <li>Click Test Connection (DBeaver will auto-download the SQLite JDBC driver if needed) &rarr; Finish.</li>
                   <li>Browse tables: <code>employees</code>, <code>attendance_policies</code>, <code>wifi_configs</code>, <code>attendance_logs</code>, <code>payroll_runs</code>, <code>payslips</code>.</li>
                 </ol>
               </div>

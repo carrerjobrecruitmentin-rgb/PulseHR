@@ -33,13 +33,9 @@ def test_ctc_and_pf_calculation():
             "/api/payroll/calculate-ctc",
             json={
                 "annual_ctc": 600000,
-                "basic_pct": 40,
-                "hra_pct": 50,
+                "basic_pct": 50,
                 "pf_enabled": True,
                 "pf_capped_15k": True,
-                "esi_enabled": False,
-                "professional_tax": 200,
-                "tds_monthly": 0,
                 "working_days": 22,
                 "paid_days": 22,
             },
@@ -47,12 +43,12 @@ def test_ctc_and_pf_calculation():
         assert res.status_code == 200
         data = res.json()
         assert data["monthly_ctc"] == 50000.0
-        assert data["basic_monthly"] == 20000.0
-        assert data["hra_monthly"] == 10000.0
+        assert data["basic_monthly"] == 25000.0
+        assert data["hra_monthly"] == 0.0
         assert data["pf_employee"] == 1800.0
         assert data["pf_employer"] == 1800.0
         assert data["gross_earned"] == 48200.0
-        assert data["net_pay"] == 46200.0
+        assert data["net_pay"] == 46400.0
 
 
 def test_qr_wifi_attendance_and_payroll_flow():

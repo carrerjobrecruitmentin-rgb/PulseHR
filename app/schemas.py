@@ -49,12 +49,12 @@ class EmployeeCreate(BaseModel):
     designation: str = Field(default="Software Engineer")
     joining_date: date = Field(default_factory=date.today)
     annual_ctc: float = Field(default=600000.0, gt=0)
-    basic_pct: float = Field(default=40.0, ge=20, le=70)
-    hra_pct: float = Field(default=50.0, ge=0, le=100)
+    basic_pct: float = Field(default=50.0, ge=20, le=90)
+    hra_pct: float = Field(default=0.0, ge=0, le=100)
     pf_enabled: bool = True
     pf_capped_15k: bool = True
     esi_enabled: bool = False
-    professional_tax: float = Field(default=200.0, ge=0)
+    professional_tax: float = Field(default=0.0, ge=0)
     tds_monthly: float = Field(default=0.0, ge=0)
 
 
@@ -159,12 +159,12 @@ class AttendanceLogOut(BaseModel):
 # --- Payroll & CTC ---
 class CtcCalculationRequest(BaseModel):
     annual_ctc: float = Field(..., gt=0)
-    basic_pct: float = Field(default=40.0, ge=20, le=70)
-    hra_pct: float = Field(default=50.0, ge=0, le=100)
+    basic_pct: float = Field(default=50.0, ge=20, le=90)
+    hra_pct: float = Field(default=0.0, ge=0, le=100)
     pf_enabled: bool = True
     pf_capped_15k: bool = True
     esi_enabled: bool = False
-    professional_tax: float = Field(default=200.0, ge=0)
+    professional_tax: float = Field(default=0.0, ge=0)
     tds_monthly: float = Field(default=0.0, ge=0)
     working_days: int = Field(default=22, ge=1, le=31)
     paid_days: float = Field(default=22.0, ge=0, le=31)
