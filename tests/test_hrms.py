@@ -124,3 +124,26 @@ def test_qr_wifi_attendance_and_payroll_flow():
         pay_data = pay_res.json()
         assert len(pay_data["payslips"]) >= 5
         assert pay_data["run"]["total_pf_employee"] > 0
+
+        # 7. Employee logs in, views date-wise attendance & downloads their own PDF payslip
+        emp_login = client.post(
+            "/api/auth/login",
+            json={"email": "aarav@pulsehr.local", "password": "Emp@1234"},
+        )
+        assert emp_login.status_code == 200
+        emp_headers = {"Authorization": f"Bearer {emp_login.json()['access_token']}"}
+
+        emp_logs = client.get("/api/attendance/logs", headers=emp_headers)
+        assert emp_logs.status_code == 200
+        assert len(emp_logs.json()) >= 1
+
+        emp_payslips = client.get("/api/payroll/payslips", headers=emp_headers)
+        assert emp_payslips.status_code == 200
+        slips = emp_payslips.json()
+        assert len(slips) >= 1
+        slip_id = slips[0]["id"]
+
+        pdf_res = client.get(f"/api/payroll/payslips/{slip_id}/download", headers=emp_headers)
+        assert pdf_res.status_code == 200
+        assert pdf_res.headers["content-type"] == "application/pdf"
+        assert pdf_res.content.startswith(b"%PDF")

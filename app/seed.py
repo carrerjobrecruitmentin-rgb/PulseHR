@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import hash_password
 from app.config import get_settings
-from app.models import AttendanceLog, AttendancePolicy, Employee, WifiConfig
+from app.models import AttendanceLog, AttendancePolicy, Employee, PayrollRun, WifiConfig
+from app.services.payroll import run_monthly_payroll
 from app.services.qr_wifi import get_local_lan_ip
 
 
@@ -160,3 +161,12 @@ def seed_initial_data(db: Session) -> None:
         )
 
     db.commit()
+
+    if db.query(PayrollRun).count() == 0:
+        current_month = date.today().strftime("%Y-%m")
+        admin = db.query(Employee).filter(Employee.role == "admin").first()
+        run_monthly_payroll(
+            db=db,
+            month=current_month,
+            processed_by_id=admin.id if admin else None,
+        )

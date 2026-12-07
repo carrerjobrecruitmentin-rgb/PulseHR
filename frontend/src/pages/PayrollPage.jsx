@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calculator, Download, FileText, Play } from 'lucide-react';
-import { apiRequest, formatINR } from '../api';
+import { apiRequest, downloadAuthenticatedFile, formatINR } from '../api';
 import PayslipModal from '../components/PayslipModal';
 
 export default function PayrollPage({ user }) {
@@ -312,9 +312,9 @@ export default function PayrollPage({ user }) {
         {!user ? (
           <div className="alert alert-info">
             <Link to="/login" style={{ textDecoration: 'underline', fontWeight: 700 }}>
-              Sign in as HR/Admin
+              Sign in
             </Link>{' '}
-            to process monthly payroll runs and generate printable employee payslips.
+            to view &amp; download your monthly payslips (HR/Admin can also run payroll for all employees).
           </div>
         ) : payslips.length === 0 ? (
           <p style={{ color: 'var(--muted)' }}>
@@ -350,12 +350,25 @@ export default function PayrollPage({ user }) {
                       <strong style={{ color: 'var(--accent)' }}>{formatINR(p.net_pay)}</strong>
                     </td>
                     <td>
-                      <button
-                        className="btn btn-outline"
-                        onClick={() => setSelectedPayslip(p)}
-                      >
-                        View Payslip
-                      </button>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          className="btn btn-outline"
+                          onClick={() => setSelectedPayslip(p)}
+                        >
+                          View
+                        </button>
+                        <button
+                          className="btn btn-primary"
+                          onClick={() =>
+                            downloadAuthenticatedFile(
+                              `/api/payroll/payslips/${p.id}/download`,
+                              `payslip-${p.employee_code}-${p.month}.pdf`
+                            )
+                          }
+                        >
+                          <Download size={14} /> Download PDF
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

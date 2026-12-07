@@ -1,12 +1,17 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, require_hr_or_admin
 from app.database import get_db
 from app.models import Employee, PayrollRun, Payslip
 from app.schemas import CtcBreakdownOut, CtcCalculationRequest, PayrollRunRequest, PayslipOut
-from app.services.payroll import calculate_ctc_breakdown, run_monthly_payroll
+from app.services.payroll import (
+    calculate_ctc_breakdown,
+    generate_payslip_pdf_bytes,
+    run_monthly_payroll,
+)
 
 router = APIRouter(prefix="/api/payroll", tags=["CTC & PF Payroll"])
 
@@ -145,3 +150,25 @@ def get_payslip(
     if current_user.role not in ("admin", "hr") and p.employee_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied.")
     return _serialize_payslip(p)
+
+
+@router.get("/payslips/{payslip_id}/download")
+def download_payslip_pdf(
+    payslip_id: int,
+    db: Session = Depends(get_db),
+    current_user: Employee = Depends(get_current_user),
+):
+    p = db.query(Payslip).filter(Payslip.id == payslip_id).first()
+    if not p:
+        raise HTTPException(status_code=404, detail="Payslip not found.")
+    if current_user.role not in ("admin", "hr") and p.employee_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+
+    pdf_bytes = generate_payslip_pdf_bytes(p)
+    emp_code = p.employee.employee_code if p.employee else str(p.employee_id)
+    filename = f"payslip-{emp_code}-{p.month}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

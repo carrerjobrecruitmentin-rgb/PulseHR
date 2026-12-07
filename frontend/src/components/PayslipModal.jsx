@@ -1,6 +1,6 @@
 import React from 'react';
-import { Printer, X } from 'lucide-react';
-import { formatINR } from '../api';
+import { Download, Printer, X } from 'lucide-react';
+import { downloadAuthenticatedFile, formatINR } from '../api';
 
 export default function PayslipModal({ payslip, onClose }) {
   if (!payslip) return null;
@@ -19,8 +19,19 @@ export default function PayslipModal({ payslip, onClose }) {
         >
           <h3>Monthly Payslip — {payslip.month}</h3>
           <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              className="btn btn-accent"
+              onClick={() =>
+                downloadAuthenticatedFile(
+                  `/api/payroll/payslips/${payslip.id}/download`,
+                  `payslip-${payslip.employee_code}-${payslip.month}.pdf`
+                )
+              }
+            >
+              <Download size={15} /> Download PDF
+            </button>
             <button className="btn btn-primary" onClick={() => window.print()}>
-              <Printer size={15} /> Print / Save PDF
+              <Printer size={15} /> Print
             </button>
             <button className="btn btn-outline" onClick={onClose}>
               <X size={15} />

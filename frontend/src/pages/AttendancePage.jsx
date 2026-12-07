@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
   ClipboardList,
+  Clock,
+  Download,
   QrCode,
   RefreshCw,
   Save,
@@ -19,8 +21,27 @@ export default function AttendancePage({ user }) {
   const [policy, setPolicy] = useState(null);
   const [wifiState, setWifiState] = useState(null);
   const [logs, setLogs] = useState([]);
+  const [employeesList, setEmployeesList] = useState([]);
+  const [filterDate, setFilterDate] = useState('');
+  const [filterMonth, setFilterMonth] = useState('');
+  const [filterEmployeeId, setFilterEmployeeId] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  const loadLogs = useCallback(async () => {
+    if (!user) return;
+    try {
+      const params = new URLSearchParams();
+      if (filterDate) params.set('attendance_date', filterDate);
+      if (filterMonth) params.set('month', filterMonth);
+      if (isAdminOrHr && filterEmployeeId) params.set('employee_id', filterEmployeeId);
+      const qs = params.toString();
+      const logRows = await apiRequest(`/api/attendance/logs${qs ? `?${qs}` : ''}`);
+      setLogs(logRows);
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [user, isAdminOrHr, filterDate, filterMonth, filterEmployeeId]);
 
   const loadQr = useCallback(async () => {
     try {
@@ -40,19 +61,59 @@ export default function AttendancePage({ user }) {
       ]);
       setPolicy(pol);
       setWifiState(wifi);
-      if (user) {
-        const logRows = await apiRequest('/api/attendance/logs');
-        setLogs(logRows);
+      if (isAdminOrHr) {
+        const emps = await apiRequest('/api/employees');
+        setEmployeesList(emps);
       }
     } catch (err) {
       setError(err.message);
     }
-  }, [user]);
+  }, [isAdminOrHr]);
 
   useEffect(() => {
     loadQr();
     loadAll();
   }, [loadQr, loadAll]);
+
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
+
+  function exportAttendanceCsv() {
+    if (!logs.length) return;
+    const headers = [
+      'Date',
+      'Employee Code',
+      'Employee Name',
+      'Department',
+      'Entry Time',
+      'Exit Time',
+      'Worked Hours',
+      'Status',
+      'Method',
+      'Wi-Fi SSID',
+    ];
+    const rows = logs.map((l) => [
+      l.attendance_date,
+      l.employee_code,
+      `"${l.employee_name}"`,
+      `"${l.department}"`,
+      l.check_in_time ? new Date(l.check_in_time).toLocaleTimeString() : '',
+      l.check_out_time ? new Date(l.check_out_time).toLocaleTimeString() : '',
+      l.worked_hours,
+      l.status,
+      l.check_in_method,
+      l.wifi_ssid_matched || '',
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `attendance-entry-exit-${filterDate || filterMonth || 'all'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   useEffect(() => {
     if (!countdown) return undefined;
@@ -396,27 +457,122 @@ export default function AttendancePage({ user }) {
         )}
       </div>
 
-      {/* Attendance Logs */}
+      {/* Date-Wise Entry & Exit Attendance Logs */}
       <div className="card">
-        <div className="card-title">Attendance Logs</div>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
+          <div className="card-title" style={{ marginBottom: 0 }}>
+            <Clock size={18} color="var(--primary)" /> Date-Wise Entry &amp; Exit Time Register
+          </div>
+
+          {user && (
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                type="date"
+                value={filterDate}
+                title="Filter by specific date"
+                onChange={(e) => {
+                  setFilterDate(e.target.value);
+                  if (e.target.value) setFilterMonth('');
+                }}
+                style={{
+                  padding: '7px 10px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border)',
+                  background: 'var(--bg)',
+                  color: 'var(--text)',
+                }}
+              />
+              <input
+                type="month"
+                value={filterMonth}
+                title="Filter by month"
+                onChange={(e) => {
+                  setFilterMonth(e.target.value);
+                  if (e.target.value) setFilterDate('');
+                }}
+                style={{
+                  padding: '7px 10px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border)',
+                  background: 'var(--bg)',
+                  color: 'var(--text)',
+                }}
+              />
+              {isAdminOrHr && (
+                <select
+                  value={filterEmployeeId}
+                  onChange={(e) => setFilterEmployeeId(e.target.value)}
+                  style={{
+                    padding: '7px 10px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg)',
+                    color: 'var(--text)',
+                  }}
+                >
+                  <option value="">All Employees</option>
+                  {employeesList.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.employee_code} — {emp.full_name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {(filterDate || filterMonth || filterEmployeeId) && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => {
+                    setFilterDate('');
+                    setFilterMonth('');
+                    setFilterEmployeeId('');
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+              {logs.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={exportAttendanceCsv}
+                >
+                  <Download size={14} /> Export CSV
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
         {!user ? (
           <div className="alert alert-info">
             <Link to="/login" style={{ textDecoration: 'underline', fontWeight: 700 }}>
               Sign in
             </Link>{' '}
-            to view attendance logs.
+            to view date-wise Entry &amp; Exit times.
           </div>
+        ) : logs.length === 0 ? (
+          <p style={{ color: 'var(--muted)' }}>No attendance records found for the selected filter.</p>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
+                  <th>Date</th>
                   <th>Code</th>
                   <th>Employee</th>
-                  <th>Date</th>
-                  <th>Check In</th>
-                  <th>Check Out</th>
-                  <th>Hours</th>
+                  <th>Entry Time</th>
+                  <th>Exit Time</th>
+                  <th>Worked Hours</th>
                   <th>Status</th>
                   <th>Wi-Fi Check</th>
                   <th>Client IP</th>
@@ -425,11 +581,29 @@ export default function AttendancePage({ user }) {
               <tbody>
                 {logs.map((l) => (
                   <tr key={l.id}>
+                    <td>
+                      <strong>{l.attendance_date}</strong>
+                    </td>
                     <td>{l.employee_code}</td>
                     <td>{l.employee_name}</td>
-                    <td>{l.attendance_date}</td>
-                    <td>{l.check_in_time ? new Date(l.check_in_time).toLocaleTimeString() : '—'}</td>
-                    <td>{l.check_out_time ? new Date(l.check_out_time).toLocaleTimeString() : '—'}</td>
+                    <td>
+                      {l.check_in_time
+                        ? new Date(l.check_in_time).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                          })
+                        : '—'}
+                    </td>
+                    <td>
+                      {l.check_out_time
+                        ? new Date(l.check_out_time).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                          })
+                        : '—'}
+                    </td>
                     <td>{l.worked_hours}h</td>
                     <td>
                       <span

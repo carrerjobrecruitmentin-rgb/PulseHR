@@ -302,6 +302,8 @@ def scan_qr_attendance(
 @router.get("/logs", response_model=List[AttendanceLogOut])
 def list_attendance_logs(
     month: Optional[str] = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
+    attendance_date: Optional[date] = Query(default=None),
+    employee_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: Employee = Depends(get_current_user),
 ):
@@ -310,8 +312,13 @@ def list_attendance_logs(
     )
     if current_user.role not in ("admin", "hr"):
         query = query.filter(AttendanceLog.employee_id == current_user.id)
+    elif employee_id is not None:
+        query = query.filter(AttendanceLog.employee_id == employee_id)
 
-    logs = query.limit(300).all()
+    if attendance_date is not None:
+        query = query.filter(AttendanceLog.attendance_date == attendance_date)
+
+    logs = query.limit(500).all()
     if month:
         logs = [l for l in logs if l.attendance_date.strftime("%Y-%m") == month]
     return [_serialize_log(l) for l in logs]

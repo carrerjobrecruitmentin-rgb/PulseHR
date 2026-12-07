@@ -56,3 +56,21 @@ export async function apiRequest(path, options = {}) {
 export function formatINR(value) {
   return '₹' + Math.round(Number(value || 0)).toLocaleString('en-IN');
 }
+
+export async function downloadAuthenticatedFile(path, filename) {
+  const token = getStoredToken();
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await fetch(`${API_BASE}${path}`, { headers });
+  if (!res.ok) {
+    throw new Error(`Download failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

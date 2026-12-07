@@ -153,8 +153,10 @@ export default function DashboardPage({ user }) {
                   <tr>
                     <th>Employee</th>
                     <th>Date</th>
+                    <th>Entry Time</th>
+                    <th>Exit Time</th>
+                    <th>Hours</th>
                     <th>Status</th>
-                    <th>Wi-Fi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -162,6 +164,23 @@ export default function DashboardPage({ user }) {
                     <tr key={l.id}>
                       <td>{l.employee_name}</td>
                       <td>{l.attendance_date}</td>
+                      <td>
+                        {l.check_in_time
+                          ? new Date(l.check_in_time).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : '—'}
+                      </td>
+                      <td>
+                        {l.check_out_time
+                          ? new Date(l.check_out_time).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : '—'}
+                      </td>
+                      <td>{l.worked_hours}h</td>
                       <td>
                         <span
                           className={`badge ${
@@ -175,7 +194,6 @@ export default function DashboardPage({ user }) {
                           {l.status}
                         </span>
                       </td>
-                      <td>{l.wifi_verified ? l.wifi_ssid_matched || 'Verified' : 'Manual'}</td>
                     </tr>
                   ))}
                 </tbody>
